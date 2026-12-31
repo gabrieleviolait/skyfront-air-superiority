@@ -64,7 +64,9 @@ export function smoke(scene:T.Scene){
  let item=pool[i],age=(t-item.born)/life
  if(age>=1)continue
  dummy.position.copy(item.p);dummy.position.x+=age*(12+3*Math.sin(i));dummy.position.y+=age*(4+Math.cos(i*13))
- dummy.scale.setScalar((13+age*32)*(1-age**4));dummy.updateMatrix()
+ const fade=T.MathUtils.smoothstep(dummy.position.distanceTo(cam.position),25,105)
+ if(fade===0)continue
+ dummy.scale.setScalar((12+age*22)*(1-age**4)*fade);dummy.updateMatrix()
  mesh.setMatrixAt(n++,dummy.matrix)}
  mesh.count=n;mesh.instanceMatrix.needsUpdate=true
  }}
