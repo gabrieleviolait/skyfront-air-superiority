@@ -10,13 +10,18 @@ function field(w:number,h:number,sample:(u:number,v:number)=>number[]){
  return map
 }
 const glow=field(96,96,(x,y)=>[255,133,44,255*Math.max(0,1-Math.hypot(x-.5,y-.5)*2)**3])
-const flame=field(128,512,(u,v)=>{
- const r=Math.abs(u*2-1),phase=22*v-.35+.14*Math.sin(135*v+u*5)
- const node=Math.max(0,Math.cos(phase))**6*Math.exp(-1.65*v)
- const width=.89-v*.46-.13*Math.cos(phase)
- const core=Math.max(0,1-r/width)**1.55
- const hot=Math.exp(-5.5*v)
- return [90+hot*310+node*340,63+210*hot+220*node,255-163*hot,255*core*(.7+node*1.6+hot)*(1-v)**.88]
+// Concentric, axisymmetric flow surfaces avoid the rotating cross of flat quads.
+const flame=field(64,256,(u,v)=>{
+ const node=Math.max(0,Math.cos(22*v))**5*Math.exp(-2*v)
+ const heat=Math.exp(-4*v)
+ return [80+175*heat+155*node,105+115*heat+165*node,255-95*heat,
+ 255*(.35+.53*heat+.85*node)*(1-v)**1.55*(.96+.04*Math.cos(12*Math.PI*u))]
+})
+const shells=[.38,.68,.96].map(radius=>{
+ const profile=Array.from({length:65},(_,i)=>{
+ const t=i/64
+ return new T.Vector2(radius*.74*(1-.67*t)*(1-.09*Math.sin(t*22)),t)})
+ return new T.LatheGeometry(profile,32).rotateX(Math.PI/2)
 })
 export function turbines(body:T.Group){
  const pods=body.children.filter(a=>a.name==='burn').map(a=>{
@@ -26,18 +31,17 @@ export function turbines(body:T.Group){
  const mat=new T.MeshBasicMaterial({map:flame,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false})
  mat.forceSinglePass=true
  const jet=new T.Group();body.add(jet);jet.position.copy(a.position)
- const strip=new T.PlaneGeometry(1.95,1).translate(0,.5,0).rotateX(Math.PI/2)
- for(let i=0;i<3;i++){let p=new T.Mesh(strip,mat);p.rotation.z=i*Math.PI/3;jet.add(p)}
+ for(const shell of shells)jet.add(new T.Mesh(shell,mat))
  return {jet,disk,aura,mat}})
  let burn=0
  return (dt:number,t:number,gas:number,active:boolean)=>{
  burn+=((active?1:0)-burn)*(1-Math.exp(-dt*8))
  pods.forEach(({jet,disk,aura,mat},i)=>{
  const pulse=.98+.026*Math.sin(t*46+i)+.022*Math.sin(t*71)
- disk.material.emissiveIntensity=(.29+gas*.62+burn*1.8)*pulse
- aura.scale.setScalar(3+burn*4);aura.material.opacity=.35+burn*.6
- jet.scale.z=(.47+gas*.74+burn*7.3)*pulse
- jet.rotation.z=.12*Math.sin(t*37+i);mat.opacity=.11+burn*.65
+ disk.material.emissiveIntensity=(.16+gas*.46+burn*1.05)*pulse
+ aura.scale.setScalar(2.3+burn*2.7);aura.material.opacity=.23+burn*.44
+ jet.scale.z=(.18+gas*.29+burn*5.6)*pulse
+ mat.opacity=.014+burn*.195
  })
  }
 }
