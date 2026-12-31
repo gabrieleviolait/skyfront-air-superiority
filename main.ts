@@ -125,7 +125,7 @@ function draw(){
  for(let i=-6;i<=6;i++){let u=x+i*28;line(u,29,u,i%3?35:41);if(!(i%3))label(String((3600+Math.round(-yaw*57.296)+i*5)%360).padStart(3,'0'),u,57,12,mint)}
  label('▼',x,24,14,gold)
  for(let a of foes)if(a.visible){
- let p=a.position.clone().project(cam),u=clamp(x+p.x*x,42,w-42),v=clamp(y-p.y*y,92,b-120)
+ let p=a.position.clone().project(cam),u=clamp(x+p.x*x,42,w-42),v=clamp((1-p.y)*b/2,92,b-120)
  if(p.z>1){u=p.x>0?42:w-42;v=y}
  let selected=a===target,c=selected&&lock===1?red:gold
  h.strokeStyle=c;h.lineWidth=2;h.strokeRect(u-15,v-15,30,30)
