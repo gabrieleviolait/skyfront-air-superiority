@@ -24,11 +24,16 @@ export function coast(scene:T.Scene){
  let map=new T.DataTexture(pixels,512,512);map.wrapS=map.wrapT=T.RepeatWrapping
  map.repeat.set(water?82:31,water?140:31);map.generateMipmaps=true;map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;return map}
  let rock=grain(false)
- scene.add(new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,map:rock,bumpMap:rock,bumpScale:9})))
+ scene.add(new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,map:rock,bumpMap:rock,bumpScale:4.7})))
  let sea=new T.PlaneGeometry(85000,85000,320,320).rotateX(-Math.PI/2)
  p=sea.attributes.position
  for(let i=0;i<p.count;i++)p.setY(i,Math.random()*3-3)
- scene.add(new T.Mesh(sea,new T.MeshStandardMaterial({color:0x095776,normalMap:grain(true),normalScale:new T.Vector2(.32,.54),roughness:.43,metalness:.08})))
+ const ripples=grain(true),swell=grain(true)
+ ripples.repeat.set(340,750);swell.repeat.set(75,260)
+ const ocean=new T.MeshStandardMaterial({color:0x064961,normalMap:ripples,normalScale:new T.Vector2(.68,.88),roughness:.635,metalness:.04})
+ scene.add(new T.Mesh(sea,ocean))
+ const glint=new T.Mesh(sea,new T.MeshStandardMaterial({color:0x17869b,normalMap:swell,normalScale:new T.Vector2(.72,.93),roughness:.34,transparent:true,opacity:.16,depthWrite:false}))
+ glint.position.y=.23;scene.add(glint)
  const sky=new T.SphereGeometry(49000,64,48),colors=[]
  p=sky.attributes.position
  for(let i=0;i<p.count;i++){
@@ -42,9 +47,22 @@ export function coast(scene:T.Scene){
  let x=sun?128:52+Math.random()*152,y=sun?128:105+Math.random()*61,r=sun?128:5+Math.random()*25
  let gr=ctx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,sun?'white':'#fffaf244');gr.addColorStop(.14,sun?'white':'#fffbef44');gr.addColorStop(.16,sun?'#ffe496aa':'#ffffee44');gr.addColorStop(1,'#fff0');ctx.fillStyle=gr;ctx.fillRect(0,0,256,256)}
  return new T.SpriteMaterial({map:new T.CanvasTexture(el),transparent:true,depthWrite:false,fog:!sun,blending:sun?T.AdditiveBlending:T.NormalBlending})}
- let m=sprite(),sun=new T.Sprite(sprite(true));sun.scale.setScalar(6900);scene.add(sun)
- let clouds=Array.from({length:62},()=>{let a=new T.Sprite(m);scene.add(a);a.position.set(Math.random()*32000-16000,1650+Math.random()*1800,Math.random()*32000-16000);a.scale.set(2500+Math.random()*3800,1400,1);return a})
+ // Layered noise erodes the edges and shades the base of each cloud.
+ function cumulus(seed:number){
+ const n=384,data=new Uint8Array(n*n*4)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+ let x=i/n,y=j/n,a=0
+ for(let k=1;k<=32;k*=2)a+=(noise(seed+x*k*6,y*k*4)-.5)/k**.78
+ const v=y-.49-.09*Math.sin(x*5+seed)
+ const density=1-((x-.5)*2.22)**2-(v*3.1)**2+a*1.35
+ const light=Math.min(1,Math.max(0,.35+v*1.55+a*.46+.23))
+ const alpha=Math.min(1,max(0,density*2.7),x*15,(1-x)*15,y*15,(1-y)*15)
+ data.set([115+140*light,135+114*light,164+76*light,alpha*224],(j*n+i)*4)}
+ let map=new T.DataTexture(data,n,n);map.needsUpdate=true;map.magFilter=map.minFilter=T.LinearFilter;map.colorSpace=T.SRGBColorSpace
+ return new T.SpriteMaterial({map,transparent:true,depthWrite:false})}
+ let m=[cumulus(3),cumulus(17),cumulus(37),cumulus(61)],sun=new T.Sprite(sprite(true));sun.scale.setScalar(6900);scene.add(sun)
+ let clouds=Array.from({length:56},(_,i)=>{let a=new T.Sprite(m[i%4]);scene.add(a);a.position.set(Math.random()*32000-16000,1950+Math.random()*1850,Math.random()*32000-16000);a.scale.set(2500+Math.random()*3300,1950,1);return a})
  scene.fog=new T.FogExp2(0xffebd5,.000092)
  let light=new T.DirectionalLight(0xffdeb2,3.3);light.position.set(-.42,.26,-1);scene.add(light,new T.HemisphereLight(0xddedff,0xa7becf,1.65))
- return (pos:T.Vector3,dt:number)=>{dome.position.copy(pos);sun.position.copy(pos).addScaledVector(light.position,18000);clouds.forEach(a=>a.position.x+=dt*28)}
+ return (pos:T.Vector3,dt:number)=>{ripples.offset.x+=dt*.019;ripples.offset.y+=dt*.032;swell.offset.y-=dt*.012;dome.position.copy(pos);sun.position.copy(pos).addScaledVector(light.position,18000);clouds.forEach(a=>a.position.x+=dt*28)}
 }
