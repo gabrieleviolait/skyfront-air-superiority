@@ -59,10 +59,24 @@ export function coast(scene:T.Scene){
  const alpha=Math.min(1,max(0,density*2.7),x*15,(1-x)*15,y*15,(1-y)*15)
  data.set([115+140*light,135+114*light,164+76*light,alpha*224],(j*n+i)*4)}
  let map=new T.DataTexture(data,n,n);map.needsUpdate=true;map.magFilter=map.minFilter=T.LinearFilter;map.colorSpace=T.SRGBColorSpace
- return new T.SpriteMaterial({map,transparent:true,depthWrite:false})}
+ return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true})}
  let m=[cumulus(3),cumulus(17),cumulus(37),cumulus(61)],sun=new T.Sprite(sprite(true));sun.scale.setScalar(6900);scene.add(sun)
- let clouds=Array.from({length:56},(_,i)=>{let a=new T.Sprite(m[i%4]);scene.add(a);a.position.set(Math.random()*32000-16000,1950+Math.random()*1850,Math.random()*32000-16000);a.scale.set(2500+Math.random()*3300,1950,1);return a})
+ // Fixed world-space cloud banks. Only wind translates the parent.
+ const clouds=new T.Group(),sheet=new T.PlaneGeometry()
+ scene.add(clouds)
+ for(let i=0;i<48;i++){
+ const bank=new T.Group()
+ bank.position.set(Math.random()*32000-16000,1950+Math.random()*1850,Math.random()*32000-16000)
+ bank.rotation.y=Math.random()*Math.PI
+ const span=2800+Math.random()*3200
+ for(let j=0;j<4;j++){
+ const layer=new T.Mesh(sheet,m[(i+j)%4])
+ layer.rotation.set(j===3?-Math.PI/2:.16,j*Math.PI/3,0,'YXZ')
+ layer.position.set(210*Math.sin(i+j),j===3?-170:j*65,160*Math.cos(i+j))
+ layer.scale.set(span*(1-.09*j),j===3?span*.68:1450+j*140,1)
+ bank.add(layer)}
+ clouds.add(bank)}
  scene.fog=new T.FogExp2(0xffebd5,.000092)
  let light=new T.DirectionalLight(0xffdeb2,3.3);light.position.set(-.42,.26,-1);scene.add(light,new T.HemisphereLight(0xddedff,0xa7becf,1.65))
- return (pos:T.Vector3,dt:number)=>{ripples.offset.x+=dt*.019;ripples.offset.y+=dt*.032;swell.offset.y-=dt*.012;dome.position.copy(pos);sun.position.copy(pos).addScaledVector(light.position,18000);clouds.forEach(a=>a.position.x+=dt*28)}
+ return (pos:T.Vector3,dt:number)=>{ripples.offset.x+=dt*.019;ripples.offset.y+=dt*.032;swell.offset.y-=dt*.012;dome.position.copy(pos);sun.position.copy(pos).addScaledVector(light.position,18000);clouds.position.x+=dt*18}
 }
