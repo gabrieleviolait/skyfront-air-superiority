@@ -1,3 +1,4 @@
+import {turbines,smoke} from './exhaust'
 import * as T from 'three/webgpu'
 import {jet} from './aircraft'
 import {coast,height} from './coast'
@@ -10,6 +11,7 @@ let w=0,b=0
 onresize=()=>{w=hud.width=innerWidth;b=hud.height=innerHeight;cam.aspect=w/b;cam.updateProjectionMatrix();renderer.setSize(w,b)}
 window.dispatchEvent(new Event('resize'))
 const V=T.Vector3,world=coast(scene),me=jet(),pos=me.position,foes=[0,1,2].map(i=>{let a=jet(true);scene.add(a);a.position.set([80,-640,915][i],940+i*175,-650-i*610);a.userData.hp=100;return a})
+const plume=turbines(me),trail=smoke(scene);plume(0,0,.65,false)
 scene.add(me);pos.set(0,1000,0)
 const keys=new Set<string>(),down=(k:string)=>+keys.has(k),clamp=T.MathUtils.clamp
 let yaw=0,pitch=0,roll=0,speed=235,gas=.65,shield=100,t=0,lock=0,cd=0,gcd=0,flares=0,enemyCD=7,gun=false,paused=true,end='',view=0,mx=0,my=0,flash=0,free=false,ammo=12
@@ -57,7 +59,8 @@ function strike(d:T.Group,amount:number){
  else burst(d.position,0xffbc30,4)}
 const fwd=new V(),offset=new V(),dir=new V()
 function launch(a:T.Group,d:T.Group){
- shots.push({a:dot(a.position,0xff932c,2),d,v:new V(0,0,-1).applyQuaternion(a.quaternion),life:8});tone(670,.42)}
+ const missile=dot(a.position,0xffb452,1.35);trail.seed(missile)
+ shots.push({a:missile,d,v:new V(0,0,-1).applyQuaternion(a.quaternion),life:8});tone(670,.42)}
 function simulate(dt:number){
  t+=dt;cd-=dt;gcd-=dt;flares-=dt;flash-=dt;enemyCD-=dt
  const pad=navigator.getGamepads?.()[0],axis=(n:number)=>pad?.axes[n]||0,dead=(v:number)=>Math.sign(v)*Math.max(0,Math.abs(v)-.08)
@@ -71,7 +74,8 @@ function simulate(dt:number){
  speed+=dt*((boost?465:70+255*gas)-speed-48*Math.abs(roll)-65*Math.sin(pitch))*.84
  speed=Math.max(68,speed)
  me.rotation.set(pitch,yaw,roll,'YXZ');fwd.set(0,0,-1).applyQuaternion(me.quaternion);pos.addScaledVector(fwd,speed*dt)
- me.children.forEach(a=>{if(a.name==='burn'){a.scale.setScalar(boost?1.05:.86+gas*.14);if(boost)fx.push({a:dot(a.getWorldPosition(new V()),0xffaf52,.68),life:.046,v:fwd.clone().multiplyScalar(-40)})}})
+ engine.frequency.setTargetAtTime(58+gas*52+(boost?59:0),audio.currentTime,.15)
+ plume(dt,t,gas,!!boost)
  if(pos.y<Math.max(0,height(pos.x,pos.z))+5)end='IMPATTO'
  if(Math.hypot(pos.x,pos.z)>20500)end='FUORI SETTORE'
  for(let [i,a] of foes.entries())if(a.visible){
@@ -99,7 +103,7 @@ function simulate(dt:number){
  let v=d.position.clone().sub(p)
  if(v.length()<28){strike(d,host?26:100);scene.remove(s.a);return false}
  s.v.lerp(v.normalize(),Math.min(1,dt*6)).normalize();p.addScaledVector(s.v,dt*(host?480:910))
- fx.push({a:dot(p,0xf0e3c9,1.9),v:new V(),life:.56});return true})
+ trail.emit(s.a,t);return true})
  fx=fx.filter(o=>{o.life-=dt;if(o.life<0){scene.remove(o.a);return false}o.a.position.addScaledVector(o.v,dt);o.a.scale.multiplyScalar(1-dt*1.8);return true})
 }
 function draw(){
@@ -108,11 +112,12 @@ function draw(){
  offset.set(0,view===2?2:view?11:6.6,view===2?-10:view?44:27).applyEuler(new T.Euler(pitch,yaw,roll*.24,'YXZ'))
  cam.position.copy(pos).add(offset)
  if(down('KeyX')&&target.visible)cam.lookAt(target.position)
- cam.updateMatrixWorld();renderer.render(scene,cam)
+ cam.updateMatrixWorld();trail.draw(t,cam);renderer.render(scene,cam)
  h.clearRect(0,0,w,b)
  let x=w/2,y=b*(view===2?.5:.376),mint='#a1ffdc',gold='#ffbb53',red='#ff6353'
  const label=(s:string,u:number,v:number,size=14,color='white',align:CanvasTextAlign='center')=>{h.fillStyle=color;h.font='bold '+size+'px monospace';h.textAlign=align;h.shadowColor='#081728';h.shadowBlur=4;h.fillText(s,u,v)}
  const line=(u:number,v:number,l:number,r:number,c=mint)=>{h.strokeStyle=c;h.beginPath();h.moveTo(u,v);h.lineTo(l,r);h.stroke()}
+ if((down("ShiftLeft")||down("ShiftRight"))&&!paused)label("AB",x-w*.32,y+40,15,gold)
  let grad=h.createLinearGradient(0,0,0,b);grad.addColorStop(0,'#05132488');grad.addColorStop(.24,'#05132400');grad.addColorStop(.77,'#05132400');grad.addColorStop(1,'#031222bb');h.fillStyle=grad;h.fillRect(0,0,w,b)
  if(flash>0){h.fillStyle='rgba(255,60,20,'+flash+')';h.fillRect(0,0,w,b)}
  label('◢◢  SKYFRONT',28,39,22,'white','left');label('A I R   S U P E R I O R I T Y',30,58,10,mint,'left')
