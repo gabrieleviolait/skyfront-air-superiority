@@ -2,6 +2,46 @@ import {turbines,smoke} from './exhaust'
 import * as T from 'three/webgpu'
 import {jet} from './aircraft'
 import {coast,height} from './coast'
+function jetSound(ctx:BaseAudioContext){
+ const bus=ctx.createGain(),limit=ctx.createDynamicsCompressor()
+ limit.threshold.value=-14;limit.ratio.value=5
+ bus.connect(limit).connect(ctx.destination)
+ const buffer=ctx.createBuffer(2,ctx.sampleRate*5,ctx.sampleRate)
+ for(let channel=0;channel<2;channel++){
+ const data=buffer.getChannelData(channel)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ }
+ function band(hz:number,q:number,offset:number){
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain()
+ src.buffer=buffer;src.loop=true;filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=q
+ level.gain.value=0;src.connect(filter).connect(level).connect(bus);src.start(0,offset)
+ return (freq:number,gain:number,lag:number)=>{
+ filter.frequency.setTargetAtTime(freq,ctx.currentTime,lag)
+ level.gain.setTargetAtTime(gain,ctx.currentTime,lag)
+ }}
+ const rumble=band(88,.82,0),jet=band(360,.64,1),wind=band(1300,.51,2)
+ const spool=band(900,24,3),burner=band(156,.68,4),blast=band(490,.74,.5)
+ let lit=false,last=-1
+ return (power:number,boost:boolean,velocity:number)=>{
+ const now=ctx.currentTime
+ if(boost!==lit){
+ lit=boost
+ if(lit){const impact=ctx.createBufferSource(),low=ctx.createBiquadFilter(),env=ctx.createGain()
+ impact.buffer=buffer;low.frequency.value=235;env.gain.value=0
+ env.gain.linearRampToValueAtTime(.92,now+.062);env.gain.exponentialRampToValueAtTime(.001,now+.68)
+ impact.connect(low).connect(env).connect(bus);impact.start(now,1.3,.7)}
+ }else if(now-last<.04)return
+ last=now
+ const rpm=boost?1:power
+ rumble(60+58*rpm,.36+.52*rpm,.31)
+ jet(235+345*rpm,.075+.16*rpm,.22)
+ wind(1200+velocity,.013+.000085*velocity,.42)
+ spool(620+970*rpm,.046+.041*rpm,.48)
+ burner(138+velocity*.08,boost?1.12:0,boost?.105:.29)
+ blast(470+velocity*.72,boost?.32:0,boost?.15:.19)
+ }
+}
+
 async function start(){
 const renderer=new T.WebGPURenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.4,65000)
 await renderer.init()
@@ -15,14 +55,14 @@ const plume=turbines(me),trail=smoke(scene);plume(0,0,.65,false)
 scene.add(me);pos.set(0,1000,0)
 const keys=new Set<string>(),down=(k:string)=>+keys.has(k),clamp=T.MathUtils.clamp
 let yaw=0,pitch=0,roll=0,speed=235,gas=.65,shield=100,t=0,lock=0,cd=0,gcd=0,flares=0,enemyCD=7,gun=false,paused=true,end='',view=0,mx=0,my=0,flash=0,free=false,ammo=12
-let queued=false;let target=foes[0],audio:AudioContext,engine:OscillatorNode
+let queued=false;let target=foes[0],audio:AudioContext,engine:ReturnType<typeof jetSound>
 function tone(freq:number,dur:number){
  if(!audio)return
  let o=audio.createOscillator(),a=audio.createGain();o.type='sawtooth';o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(25,audio.currentTime+dur);a.gain.value=.09;a.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(a).connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}
 function play(){
  if(end){location.reload();return}
  paused=!paused
- if(!audio){audio=new AudioContext();engine=audio.createOscillator();let a=audio.createGain();a.gain.value=.034;engine.type='triangle';engine.connect(a).connect(audio.destination);engine.start()}
+ if(!audio){audio=new AudioContext();engine=jetSound(audio)}
  if(paused)audio.suspend();else audio.resume()
 }
 function cycle(){for(let i=0;i<3;i++){target=foes[(foes.indexOf(target)+1)%3];if(target.visible)break}lock=0}
@@ -74,7 +114,7 @@ function simulate(dt:number){
  speed+=dt*((boost?465:70+255*gas)-speed-48*Math.abs(roll)-65*Math.sin(pitch))*.84
  speed=Math.max(68,speed)
  me.rotation.set(pitch,yaw,roll,'YXZ');fwd.set(0,0,-1).applyQuaternion(me.quaternion);pos.addScaledVector(fwd,speed*dt)
- engine.frequency.setTargetAtTime(58+gas*52+(boost?59:0),audio.currentTime,.15)
+ engine(gas,!!boost,speed)
  plume(dt,t,gas,!!boost)
  if(pos.y<Math.max(0,height(pos.x,pos.z))+5)end='IMPATTO'
  if(Math.hypot(pos.x,pos.z)>20500)end='FUORI SETTORE'
