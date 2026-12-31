@@ -22,6 +22,12 @@ export function jet(hostile=false){
  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(i);g.computeVertexNormals();let a=add(g,c);a.material.side=T.DoubleSide;return a}
  loft([[-11,.01,.01,0],[-8,.65,.56,.05],[-5,1.08,.94,.13],[-2,1.6,1,.1],[2,2,.75,0],[6,1.7,.43,.04],[8,.12,.1,.1]],paint)
  loft([[-8,.1,.05,.6],[-6,.66,.65,1],[-4.8,.72,.76,1],[-2,.44,.24,1],[2,.06,.04,.74]],0x183e54,0,1).material.roughness=.12
+ const el=document.createElement('canvas');el.width=el.height=256
+ const ctx=el.getContext('2d')!,gradient=ctx.createRadialGradient(128,128,0,128,128,128)
+ ;['#ffffff','#fff9c9','#ffb549','#ff6727','#8f3426','#170f1b'].forEach((c,i)=>gradient.addColorStop(i/5,c))
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,256,256)
+ for(let i=0;i<40;i++){ctx.strokeStyle='#ffcb814d';ctx.beginPath();ctx.moveTo(128,128);ctx.lineTo(128+128*Math.sin(i*Math.PI/20),128+128*Math.cos(i*Math.PI/20));ctx.stroke()}
+ const heat=new T.CanvasTexture(el);heat.colorSpace=T.SRGBColorSpace
  for(let s of [-1,1]){
  const wing=(p:number[][],c:number,h=.06)=>foil(p.map(([x,z,y])=>[s*x,z,y]),c,h)
  wing([[.7,-6,.18],[2.5,-2,.12],[7.6,3,0],[7.5,4.2,0],[1,5,.1]],paint,.12)
@@ -29,8 +35,8 @@ export function jet(hostile=false){
  wing([[2.5,3.35,.24],[7.45,3.59,.14],[7.42,4.16,.14],[2.5,4.77,.24]],0x516374)
  wing([[6.8,2.4,.17],[7.56,3,.17],[7.51,4.2,.17],[6.8,4.28,.17]],dark)
  wing([[6.45,2.1,.19],[6.72,2.35,.19],[6.72,4.28,.19],[6.45,4.3,.19]],accent)
- wing([[1.7,3.8],[5.3,7],[5,8.35],[1.55,7.36]],paint,.1)
- wing([[1.7,6,.12],[5.24,7.16,.12],[5,8.25,.12],[1.6,7.26,.12]],metal)
+ wing([[2.16,3.8],[5.3,7],[5,8.35],[2.18,7.36]],paint,.1)
+ wing([[2.2,6,.12],[5.24,7.16,.12],[5,8.25,.12],[2.2,7.26,.12]],metal)
  let x=s*1.23
  loft([[-4,.91,.52,-.22],[-2,1.1,.86,-.1],[2,1.15,.96,.04],[5,1,.96,.04],[6.1,.92,.89,.04]],paint,x)
  loft([[5.7,.98,.95,.04],[6.3,.96,.93,.04],[7.35,.78,.78,.04]],dark,x,1)
@@ -38,7 +44,12 @@ export function jet(hostile=false){
  let t=j*Math.PI/10,a=add(new T.BoxGeometry(.245,.055,1.05),j%2?metal:0x38414a,.8)
  a.rotation.order='ZXY';a.rotation.z=t;a.rotation.x=.18;a.position.set(x-.87*Math.sin(t),.04+.87*Math.cos(t),6.82)}
  let fire=add(new T.CircleGeometry(.73,32),0xff8122);fire.position.set(x,.04,7.36);fire.material.emissive.setHex(0xff7121);fire.name='burn'
- let fin=(a:number,b:number,c:number,d:number,e:number,f:number,col:number)=>wing([[1.65+a*.42,c,a],[1.65+b*.42,d,b],[1.65+b*.42,e,b],[1.65+a*.42,f,a]],col,.085)
+ fire.material.color.setHex(0x000000);fire.material.emissive.setHex(0xffffff);fire.material.emissiveMap=heat
+ for(let j=0;j<4;j++){
+ let ring=add(new T.TorusGeometry(.8+j*.036,.024,6,36),0x726857,.85);ring.position.set(x,.04,7.24-j*.21)}
+ for(let j=0;j<5;j++){
+ let seam=add(new T.TorusGeometry(.947,.013,6,44),0x354151);seam.position.set(x,.05,2.7+j*.57)}
+ let fin=(a:number,b:number,c:number,d:number,e:number,f:number,col:number)=>wing([[1.65+a*.42,c,a],[1.65+b*.42,d,b],[2.05+b*.42,e,b],[2.05+a*.42,f,a]],col,.085)
  fin(.48,3.76,1.2,5.25,6.65,6.15,dark)
  fin(3,3.36,4.28,4.74,6.62,6.56,accent).scale.x=1.008
  fin(1,2.84,2.12,4.38,6.45,6.12,metal).scale.x=1.012
