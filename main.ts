@@ -13,7 +13,7 @@ const V=T.Vector3,world=coast(scene),me=jet(),pos=me.position,foes=[0,1,2].map(i
 scene.add(me);pos.set(0,1000,0)
 const keys=new Set<string>(),down=(k:string)=>+keys.has(k),clamp=T.MathUtils.clamp
 let yaw=0,pitch=0,roll=0,speed=235,gas=.65,shield=100,t=0,lock=0,cd=0,gcd=0,flares=0,enemyCD=7,gun=false,paused=true,end='',view=0,mx=0,my=0,flash=0,free=false,ammo=12
-let target=foes[0],audio:AudioContext,engine:OscillatorNode
+let queued=false;let target=foes[0],audio:AudioContext,engine:OscillatorNode
 function tone(freq:number,dur:number){
  if(!audio)return
  let o=audio.createOscillator(),a=audio.createGain();o.type='sawtooth';o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(25,audio.currentTime+dur);a.gain.value=.09;a.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(a).connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}
@@ -29,7 +29,7 @@ onkeydown=e=>{
  if(e.repeat)return
  if(k==='KeyL'&&paused&&!t){free=true;foes.forEach(a=>a.visible=false);play();return}
  if(['Enter','Escape','KeyP'].includes(k)){play();return}
- keys.add(k)
+ keys.add(k);if(k==='Space')queued=true
  if(k==='Tab')cycle()
  if(k==='KeyC')view=(view+1)%3
  if(k==='KeyR')gun=!gun
@@ -38,7 +38,7 @@ onkeydown=e=>{
 onkeyup=e=>keys.delete(e.code)
 onblur=()=>{keys.clear();if(!paused)play()}
 hud.onpointermove=e=>{if(!paused){mx=e.clientX/w*2-1;my=1-e.clientY/b*2}}
-hud.onpointerdown=e=>{if(paused||end)play();else keys.add(e.button===2?'Missile':'Gun')}
+hud.onpointerdown=e=>{if(paused||end)play();else {if(e.button===2)queued=true;keys.add(e.button===2?'Missile':'Gun') }}
 onpointerup=()=>{keys.delete('Gun');keys.delete('Missile')}
 oncontextmenu=e=>e.preventDefault()
 let fx:{a:T.Mesh,v:T.Vector3,life:number}[]=[],shots:{a:T.Mesh,d:T.Group,v:T.Vector3,life:number}[]=[]
@@ -86,13 +86,13 @@ function simulate(dt:number){
  }
  dir.subVectors(target.position,pos);let distance=dir.length(),align=dir.normalize().dot(fwd)
  lock=target.visible&&align>.925&&distance<3900?Math.min(1,lock+dt*1.5):0
- if((down('Missile')||(!gun&&down('Space'))||pad?.buttons[0]?.pressed)&&lock===1&&cd<=0&&ammo){launch(me,target);cd=.85;ammo--}
- if((down('Gun')||(gun&&down('Space'))||pad?.buttons[7]?.pressed)&&gcd<=0){
+ if((down('Missile')||(!gun&&queued)||(!gun&&down('Space'))||pad?.buttons[0]?.pressed)&&lock===1&&cd<=0&&ammo){launch(me,target);cd=.85;ammo--}
+ if((down('Gun')||(gun&&queued)||(gun&&down('Space'))||pad?.buttons[7]?.pressed)&&gcd<=0){
  gcd=.073;tone(138,.09);let aim=align>.994?dir:fwd
  let a=dot(pos,0xffef94,.45);a.position.addScaledVector(fwd,10);a.lookAt(a.position.clone().add(aim));a.scale.z=8
  fx.push({a,v:aim.clone().multiplyScalar(1300),life:1})
  if(distance<1250&&align>.994)strike(target,14)}
- shots=shots.filter(s=>{
+ queued=false;shots=shots.filter(s=>{
  let p=s.a.position,d=s.d,host=d===me
  s.life-=dt
  if(s.life<0||!d.visible||(host&&flares>3)){scene.remove(s.a);return false}
@@ -110,7 +110,7 @@ function draw(){
  if(down('KeyX')&&target.visible)cam.lookAt(target.position)
  cam.updateMatrixWorld();renderer.render(scene,cam)
  h.clearRect(0,0,w,b)
- let x=w/2,y=b/2,mint='#a1ffdc',gold='#ffbb53',red='#ff6353'
+ let x=w/2,y=b*(view===2?.5:.376),mint='#a1ffdc',gold='#ffbb53',red='#ff6353'
  const label=(s:string,u:number,v:number,size=14,color='white',align:CanvasTextAlign='center')=>{h.fillStyle=color;h.font='bold '+size+'px monospace';h.textAlign=align;h.shadowColor='#081728';h.shadowBlur=4;h.fillText(s,u,v)}
  const line=(u:number,v:number,l:number,r:number,c=mint)=>{h.strokeStyle=c;h.beginPath();h.moveTo(u,v);h.lineTo(l,r);h.stroke()}
  let grad=h.createLinearGradient(0,0,0,b);grad.addColorStop(0,'#05132488');grad.addColorStop(.24,'#05132400');grad.addColorStop(.77,'#05132400');grad.addColorStop(1,'#031222bb');h.fillStyle=grad;h.fillRect(0,0,w,b)
@@ -139,12 +139,12 @@ function draw(){
  if(shots.some(s=>s.d===me))label('⚠ MISSILE   /   F  FLARE',x,110,18,red)
  if(paused||end){
  label(end||(t?'PAUSA':'INTERCETTA LA PATTUGLIA NEMICA'),x,b-110,19,'white')
- label(end?'INVIO  /  RIPROVA':t?'INVIO  /  RIPRENDI':'INVIO  /  DECOLLA      L  /  VOLO LIBERO',x,b-75,16,gold)}
+ label(end?'INVIO  /  RIPROVA':t?'INVIO  /  RIPRENDI':'INVIO  /  INIZIA      L  /  VOLO LIBERO',x,b-75,16,gold)}
  label('W S  GAS    SHIFT  BOOST    FRECCE  VOLO    TAB  BERSAGLIO    SPAZIO  FUOCO    R  ARMA    C  VISTA    P  PAUSA',x,b-21,Math.min(13,w/71),'white')
 }
 let prev=0
 renderer.setAnimationLoop(ms=>{let dt=Math.min(.09,(ms-prev)/1000);prev=ms
- if(!paused&&!end){let steps=Math.ceil(dt*60);for(let i=0;i<steps;i++)simulate(dt/steps)}
+ if(end&&audio?.state==='running')audio.suspend();if(!paused&&!end){let steps=Math.ceil(dt*60);for(let i=0;i<steps;i++)simulate(dt/steps)}
  world(pos,dt);draw()})
 }
 start().catch(e=>{document.body.innerText=String(e);console.error(e)})
