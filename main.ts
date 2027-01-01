@@ -67,6 +67,7 @@ function play(){
 }
 function cycle(){for(let i=0;i<3;i++){target=foes[(foes.indexOf(target)+1)%3];if(target.visible)break}lock=0}
 onkeydown=e=>{
+ if((e.code==='Tab'&&(paused||end))||e.target instanceof HTMLAnchorElement)return
  let k=e.code;if(['Space','Tab','ArrowDown','ArrowUp'].includes(k))e.preventDefault()
  if(e.repeat)return
  if(k==='KeyL'&&paused&&!t){free=true;foes.forEach(a=>a.visible=false);play();return}
@@ -95,7 +96,7 @@ function strike(d:T.Group,amount:number){
  if(d===me){shield-=amount;flash=.4;if(shield<=0)end='VELIVOLO PERSO';return}
  d.userData.hp-=amount
  if(d.userData.hp<=0){burst(d.position,0xffd268,65);tone(92,.9);d.visible=false;if(d===target)cycle()
- if(!foes.some(a=>a.visible)){end='SUPERIORITÀ AEREA';localStorage.setItem('skyWins',String(1+Number(localStorage.getItem('skyWins'))))}}
+ if(!foes.some(a=>a.visible)){end='SUPERIORITÀ AEREA'}}
  else burst(d.position,0xffbc30,4)}
 const fwd=new V(),offset=new V(),dir=new V()
 function launch(a:T.Group,d:T.Group){
@@ -189,7 +190,8 @@ function draw(){
 }
 let prev=0
 renderer.setAnimationLoop(ms=>{let dt=Math.min(.09,(ms-prev)/1000);prev=ms
+ const legal=document.getElementById('gv-legal');if(legal&&legal.hidden!==(!paused&&!end))legal.hidden=!paused&&!end
  if(end&&audio?.state==='running')audio.suspend();if(!paused&&!end){let steps=Math.ceil(dt*60);for(let i=0;i<steps;i++)simulate(dt/steps)}
  world(pos,dt);draw()})
 }
-start().catch(e=>{document.body.innerText=String(e);console.error(e)})
+start().catch(e=>{document.body.append(document.createTextNode(String(e)));console.error(e)})
